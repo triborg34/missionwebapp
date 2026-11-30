@@ -5,7 +5,7 @@ import DateObject from 'react-date-object';
 import persian from 'react-date-object/calendars/persian';
 import gregorian from 'react-date-object/calendars/gregorian';
 import persian_fa from 'react-date-object/locales/persian_fa';
-import { X, CheckCircle2, AlertCircle, Info, Loader2 } from 'lucide-react';
+import { X, CheckCircle2, AlertCircle, Info, Loader2, Clock } from 'lucide-react';
 import { STATUS_LABEL } from '../lib/format';
 import type { MissionStatus } from '../lib/types';
 
@@ -153,6 +153,126 @@ export function Field({ label, error, hint, required, children }: FieldProps) {
       {children}
       {error ? <span className="mt-1 block text-xs text-red-600">{error}</span> : hint ? <span className="mt-1 block text-xs text-gray-500">{hint}</span> : null}
     </label>
+  );
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const HOURS = Array.from({ length: 24 }, (_, i) => pad2(i));
+const MINUTES = Array.from({ length: 12 }, (_, i) => pad2(i * 5));
+
+/** Accepts "H:mm", "HH:mm" or "HHmm" (24-hour) and returns "HH:mm", or null when invalid. */
+function normalizeTime(raw: string): string | null {
+  const s = raw.trim();
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s) ?? /^(\d{1,2})(\d{2})$/.exec(s);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return `${pad2(h)}:${pad2(min)}`;
+}
+
+/** 24-hour time field: type it (HH:mm) or pick the hour first, then the minute. Value is "HH:mm". */
+export function TimeField({ value, onChange, error, id }: { value: string; onChange: (v: string) => void; error?: string; id?: string }) {
+  const [draft, setDraft] = useState(value);
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<'h' | 'm'>('h');
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => setDraft(value), [value]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  const [hh, mm] = normalizeTime(value) ? value.split(':') : ['', ''];
+  const pick = (h?: string, m?: string) => onChange(`${h ?? (hh || '00')}:${m ?? (mm || '00')}`);
+
+  const commit = () => {
+    if (draft.trim() === '') return onChange('');
+    const n = normalizeTime(draft);
+    if (n) onChange(n);
+    else setDraft(value); // invalid: restore the last valid value
+  };
+
+  const tab = (active: boolean) =>
+    `flex-1 rounded-md px-2 py-1 text-sm ${active ? 'bg-brand-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`;
+  const cell = (active: boolean) =>
+    `rounded-md py-1.5 text-sm tabular-nums ${active ? 'bg-brand-600 text-white' : 'hover:bg-gray-100'}`;
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <input
+        id={id}
+        dir="ltr"
+        inputMode="numeric"
+        placeholder="HH:mm"
+        maxLength={5}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value.replace(/[^\d:]/g, '').slice(0, 5))}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        className={`${fieldBase} pr-9 ${error ? 'border-red-400' : 'border-gray-300'}`}
+      />
+      <button
+        type="button"
+        aria-label="انتخاب ساعت"
+        onClick={() => {
+          setStep('h');
+          setOpen((o) => !o);
+        }}
+        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-brand-600"
+      >
+        <Clock className="h-4 w-4" />
+      </button>
+      {open && (
+        <div dir="ltr" className="absolute z-30 mt-1 w-64 rounded-lg border border-gray-200 bg-white p-3 shadow-lg">
+          <div className="mb-2 flex gap-2">
+            <button type="button" className={tab(step === 'h')} onClick={() => setStep('h')}>
+              ساعت {hh || "--"}
+            </button>
+            <button type="button" className={tab(step === 'm')} onClick={() => setStep('m')}>
+              دقیقه {mm || "--"}
+            </button>
+          </div>
+          {step === 'h' ? (
+            <div className="grid grid-cols-6 gap-1">
+              {HOURS.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  className={cell(h === hh)}
+                  onClick={() => {
+                    pick(h);
+                    setStep('m');
+                  }}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-4 gap-1">
+              {MINUTES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={cell(m === mm)}
+                  onClick={() => {
+                    pick(undefined, m);
+                    setOpen(false);
+                  }}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

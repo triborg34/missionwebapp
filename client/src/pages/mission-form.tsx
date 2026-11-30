@@ -4,7 +4,7 @@ import { useAuth } from '../context/auth';
 import { api, ApiError } from '../lib/api';
 import { formatDate, todayIso } from '../lib/format';
 import type { Mission } from '../lib/types';
-import { Button, Card, DateField, Field, PageHeader, Spinner, TextArea, TextInput, useToast } from '../components/ui';
+import { Button, Card, DateField, Field, PageHeader, Spinner, TextArea, TextInput, TimeField, useToast } from '../components/ui';
 
 interface FormState {
   missionDate: string;
@@ -124,14 +124,14 @@ export function MissionFormPage() {
               <TextInput value={form.destination} onChange={text('destination')} error={errors.destination} placeholder="مثال: اصفهان — شرکت نمونه" />
             </Field>
             <Field label="ساعت حرکت" required error={errors.departureTime}>
-              <TextInput type="time" value={form.departureTime} onChange={text('departureTime')} error={errors.departureTime} dir="ltr" />
+              <TimeField value={form.departureTime} onChange={set('departureTime')} error={errors.departureTime} />
             </Field>
             <div />
             <Field label="تاریخ بازگشت" required error={errors.returnDate} hint={form.returnDate ? `بازگشت: ${formatDate(form.returnDate)}` : undefined}>
               <DateField value={form.returnDate} onChange={set('returnDate')} error={errors.returnDate} />
             </Field>
             <Field label="ساعت بازگشت" required error={errors.returnTime}>
-              <TextInput type="time" value={form.returnTime} onChange={text('returnTime')} error={errors.returnTime} dir="ltr" />
+              <TimeField value={form.returnTime} onChange={set('returnTime')} error={errors.returnTime} />
             </Field>
           </div>
           <Field label="شرح و هدف مأموریت" required error={errors.purpose}>
