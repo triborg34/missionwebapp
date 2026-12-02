@@ -52,7 +52,7 @@ export function UsersPage({ role }: { role?: Role }) {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [managers, setManagers] = useState<AdminUser[]>([]);
   const [editing, setEditing] = useState<{ mode: 'create' } | { mode: 'edit'; user: AdminUser } | null>(null);
-  const [confirm, setConfirm] = useState<null | { kind: 'reset' | 'delete'; user: AdminUser }>(null);
+  const [confirm, setConfirm] = useState<null | { kind: 'reset' | 'delete' | 'force'; user: AdminUser }>(null);
   const [assetsFor, setAssetsFor] = useState<AdminUser | null>(null);
   const [assets, setAssets] = useState<{ SIGNATURE: AssetInfo | null; STAMP: AssetInfo | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +88,25 @@ export function UsersPage({ role }: { role?: Role }) {
   const setFilter = (key: keyof typeof filters) => (value: string) => {
     setFilters((f) => ({ ...f, [key]: value }));
     setPage(1);
+  };
+
+  // A normal delete that the server refuses (user has records) opens the forced-delete confirmation.
+  const deleteUser = async (user: AdminUser, force: boolean) => {
+    setBusy(true);
+    try {
+      await api(`/admin/users/${user.id}${force ? '?force=true' : ''}`, { method: 'DELETE' });
+      toast.success(force ? 'کاربر و مأموریت‌هایش حذف شد' : 'کاربر حذف شد');
+      setConfirm(null);
+      refresh();
+    } catch (err) {
+      if (!force && err instanceof ApiError && err.status === 409) {
+        setConfirm({ kind: 'force', user });
+      } else {
+        toast.error(err instanceof ApiError ? err.message : 'عملیات با خطا مواجه شد');
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
   const runAction = async (fn: () => Promise<unknown>, success: string) => {
@@ -260,7 +279,17 @@ export function UsersPage({ role }: { role?: Role }) {
         danger
         loading={busy}
         onCancel={() => setConfirm(null)}
-        onConfirm={() => confirm && runAction(() => api(`/admin/users/${confirm.user.id}`, { method: 'DELETE' }), 'کاربر حذف شد')}
+        onConfirm={() => confirm && deleteUser(confirm.user, false)}
+      />
+      <ConfirmDialog
+        open={confirm?.kind === 'force'}
+        title="حذف اجباری کاربر"
+        message={`«${confirm?.user.fullName ?? ''}» سابقه مأموریت دارد. با حذف اجباری، تمام مأموریت‌های او (حتی در جریان) و همهٔ تأییدها/ردهایی که این کاربر انجام داده برای همیشه پاک می‌شوند و این کار قابل بازگشت نیست. ادامه می‌دهید؟`}
+        confirmLabel="حذف اجباری"
+        danger
+        loading={busy}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => confirm && deleteUser(confirm.user, true)}
       />
 
       <Modal open={Boolean(assetsFor)} title={`مهر و امضای ${assetsFor?.fullName ?? ''}`} onClose={() => setAssetsFor(null)} wide>

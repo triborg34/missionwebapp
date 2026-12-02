@@ -322,13 +322,49 @@ adminRouter.delete('/users/:id', async (req, res) => {
     include: { _count: { select: { missions: true, decisions: true } } },
   });
   if (!user) throw notFound('کاربر یافت نشد');
-  if (user._count.missions > 0 || user._count.decisions > 0) {
-    throw conflict('این کاربر سابقه مأموریت دارد و قابل حذف نیست. به‌جای حذف، حساب را غیرفعال کنید');
+  const force = req.query.force === 'true';
+  const hasRecords = user._count.missions > 0 || user._count.decisions > 0;
+  if (hasRecords && !force) {
+    throw conflict('این کاربر سابقه مأموریت دارد و قابل حذف نیست. به‌جای حذف، حساب را غیرفعال کنید یا حذف اجباری را انجام دهید');
   }
-  await prisma.$transaction(async (tx) => {
-    await tx.user.delete({ where: { id } });
-    await audit(req, { action: 'USER_DELETED', entityType: 'User', entityId: id, details: { username: user.username } }, tx);
+
+  if (!force) {
+    await prisma.$transaction(async (tx) => {
+      await tx.user.delete({ where: { id } });
+      await audit(req, { action: 'USER_DELETED', entityType: 'User', entityId: id, details: { username: user.username } }, tx);
+    });
+    return res.json({ ok: true });
+  }
+
+  // Forced delete: removes the user's missions (active or not) and the approval records
+  // this user made on other missions, since those rows cannot outlive their manager.
+  const histories = await prisma.missionApprovalHistory.findMany({
+    where: { OR: [{ managerId: id }, { mission: { employeeId: id } }] },
+    select: { signaturePath: true, stampPath: true, logoPath: true },
   });
+  const assets = await prisma.managerAsset.findMany({ where: { managerId: id }, select: { filePath: true } });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.mission.deleteMany({ where: { employeeId: id } }); // approval history of these missions cascades
+    await tx.missionApprovalHistory.deleteMany({ where: { managerId: id } });
+    await tx.user.delete({ where: { id } }); // sessions and assets cascade; audit actor is kept with its name
+    await audit(
+      req,
+      {
+        action: 'USER_FORCE_DELETED',
+        entityType: 'User',
+        entityId: id,
+        details: { username: user.username, missions: user._count.missions, decisions: user._count.decisions },
+      },
+      tx,
+    );
+  });
+
+  // Remove stored files only after the database changes are committed.
+  for (const h of histories) {
+    for (const f of [h.signaturePath, h.stampPath, h.logoPath]) await removeStoredFile(f).catch(() => undefined);
+  }
+  for (const a of assets) await removeStoredFile(a.filePath).catch(() => undefined);
   res.json({ ok: true });
 });
 
