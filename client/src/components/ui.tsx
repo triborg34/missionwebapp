@@ -4,6 +4,7 @@ import DateObject from 'react-date-object';
 // Calendar and locale objects must be imported; the picker cannot resolve them from names.
 import persian from 'react-date-object/calendars/persian';
 import gregorian from 'react-date-object/calendars/gregorian';
+import gregorian_en from 'react-date-object/locales/gregorian_en';
 import persian_fa from 'react-date-object/locales/persian_fa';
 import { X, CheckCircle2, AlertCircle, Info, Loader2, Clock } from 'lucide-react';
 import { STATUS_LABEL } from '../lib/format';
@@ -312,7 +313,7 @@ export function DateField({ value, onChange, placeholder, className = '', error,
       placeholder={placeholder ?? 'انتخاب تاریخ'}
       onChange={(d: DateObject | DateObject[] | null) => {
         const picked = Array.isArray(d) ? d[0] : d;
-        onChange(picked ? picked.convert(gregorian).format('YYYY-MM-DD') : '');
+        onChange(picked ? picked.convert(gregorian, gregorian_en).format('YYYY-MM-DD') : '');
       }}
       inputClass={`${fieldBase} ${error ? 'border-red-400' : 'border-gray-300'} ${className}`}
       containerStyle={{ width: '100%' }}
