@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LogOut, UserCircle } from 'lucide-react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut, Menu, UserCircle, X } from 'lucide-react';
 import { useAuth } from '../context/auth';
 import { api } from '../lib/api';
 import { ROLE_LABEL } from '../lib/format';
@@ -49,12 +49,17 @@ export function Layout() {
   const navigate = useNavigate();
   const toast = useToast();
   const [org, setOrg] = useState<{ orgName: string; hasLogo: boolean } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     api<{ orgName: string; hasLogo: boolean }>('/public/settings')
       .then(setOrg)
       .catch(() => setOrg({ orgName: 'سازمان', hasLogo: false }));
   }, []);
+
+  // Close the mobile menu after navigating.
+  useEffect(() => setMenuOpen(false), [location.pathname]);
 
   if (!user) return null;
 
@@ -68,8 +73,23 @@ export function Layout() {
   };
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="no-print sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-nav text-gray-200">
+    <div className="min-h-screen lg:flex">
+      <header className="no-print sticky top-0 z-30 flex items-center gap-3 bg-nav px-4 py-3 text-white lg:hidden">
+        <button onClick={() => setMenuOpen(true)} className="rounded-lg p-1.5 hover:bg-white/10" aria-label="باز کردن منو">
+          <Menu className="h-6 w-6" />
+        </button>
+        <div className="min-w-0 flex-1 truncate font-bold">{org?.orgName ?? '…'}</div>
+        {org?.hasLogo && <img src="/api/public/logo" alt="" className="h-8 w-8 rounded bg-white object-contain p-0.5" />}
+      </header>
+      {menuOpen && <div className="no-print fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMenuOpen(false)} />}
+      <aside
+        className={`no-print fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col bg-nav text-gray-200 transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:max-w-none lg:shrink-0 lg:translate-x-0 ${
+          menuOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <button onClick={() => setMenuOpen(false)} className="absolute left-3 top-3 rounded-lg p-1.5 text-gray-300 hover:bg-white/10 lg:hidden" aria-label="بستن منو">
+          <X className="h-5 w-5" />
+        </button>
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
           {org?.hasLogo ? (
             <img src="/api/public/logo" alt="" className="h-10 w-10 rounded bg-white object-contain p-0.5" />
@@ -105,7 +125,7 @@ export function Layout() {
           </button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-6 lg:p-8">
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
         <Outlet />
       </main>
     </div>

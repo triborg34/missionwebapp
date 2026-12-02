@@ -30,7 +30,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="fixed bottom-4 left-4 z-[100] flex w-80 flex-col gap-2" aria-live="polite">
+      <div className="fixed inset-x-3 bottom-3 z-[100] flex flex-col gap-2 sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-80" aria-live="polite">
         {items.map((t) => (
           <div
             key={t.id}
@@ -125,7 +125,7 @@ export function Button({ variant = 'primary', loading, className = '', children,
     <button
       {...rest}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${styles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition sm:py-2 disabled:cursor-not-allowed disabled:opacity-60 ${styles[variant]} ${className}`}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
@@ -134,7 +134,7 @@ export function Button({ variant = 'primary', loading, className = '', children,
 }
 
 // ---------- Form fields ----------
-const fieldBase = 'w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20';
+const fieldBase = 'w-full rounded-lg border bg-white px-3 py-2.5 text-base md:text-sm md:py-2 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20';
 
 interface FieldProps {
   label: string;
@@ -333,8 +333,8 @@ export function Modal({ open, title, onClose, children, footer, wide }: { open: 
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === ref.current && onClose()} ref={ref}>
-      <div role="dialog" aria-modal="true" className={`flex max-h-[90vh] w-full flex-col rounded-xl bg-white shadow-2xl ${wide ? 'max-w-3xl' : 'max-w-lg'}`}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => e.target === ref.current && onClose()} ref={ref}>
+      <div role="dialog" aria-modal="true" className={`flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white shadow-2xl sm:max-h-[90vh] sm:rounded-xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
         <div className="flex items-center justify-between border-b px-5 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button onClick={onClose} className="rounded p-1 text-gray-500 hover:bg-gray-100" aria-label="بستن">
@@ -342,7 +342,7 @@ export function Modal({ open, title, onClose, children, footer, wide }: { open: 
           </button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t px-5 py-3">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t px-5 py-3 [&>*]:flex-1 sm:[&>*]:flex-none">{footer}</div>}
       </div>
     </div>
   );
@@ -375,7 +375,7 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (total <= pageSize) return null;
   return (
-    <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
       <span>
         صفحه {page.toLocaleString('fa-IR')} از {pages.toLocaleString('fa-IR')} — {total.toLocaleString('fa-IR')} مورد
       </span>
@@ -392,8 +392,20 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
 }
 
 export function DataTable({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // On small screens each row becomes a card; copy the column headers onto the cells as labels.
+  useEffect(() => {
+    const table = ref.current?.querySelector('table');
+    if (!table) return;
+    const labels = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent?.trim() ?? '');
+    table.querySelectorAll('tbody tr').forEach((tr) =>
+      Array.from(tr.children).forEach((cell, i) => {
+        if (cell.tagName === 'TD') cell.setAttribute('data-label', labels[i] ?? '');
+      }),
+    );
+  });
   return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div ref={ref} className="mobile-cards overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
       <table className="w-full min-w-[640px] text-right text-sm">{children}</table>
     </div>
   );

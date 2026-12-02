@@ -19,3 +19,55 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.6; }
 @media print {
   .no-print { display: none !important; }
 }
+
+/* Small screens: data tables become stacked cards (labels come from DataTable). */
+@media (max-width: 639px) {
+  .mobile-cards {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+  .mobile-cards table {
+    min-width: 0 !important;
+    display: block;
+  }
+  .mobile-cards thead {
+    display: none;
+  }
+  .mobile-cards tbody,
+  .mobile-cards tr,
+  .mobile-cards td {
+    display: block;
+  }
+  .mobile-cards tr {
+    margin-bottom: 0.75rem;
+    padding: 0.25rem 1rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  }
+  .mobile-cards td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0 !important;
+    border: 0 !important;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .mobile-cards td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: #6b7280;
+  }
+  .mobile-cards td[data-label=""]::before {
+    display: none;
+  }
+  .mobile-cards td:empty {
+    display: none;
+  }
+}
