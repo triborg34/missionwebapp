@@ -42,7 +42,7 @@ missionsRouter.get('/export.xlsx', requireRole('ADMIN', 'MANAGER'), async (req, 
   res.send(buf);
 });
 
-missionsRouter.post('/', requireRole('EMPLOYEE'), async (req, res) => {
+missionsRouter.post('/', requireRole('EMPLOYEE', 'MANAGER'), async (req, res) => {
   res.status(201).json(await createMission(req.user!, req.body, req));
 });
 
@@ -50,11 +50,11 @@ missionsRouter.get('/:id', async (req, res) => {
   res.json(await getMission(req.user!, idParam(req.params.id)));
 });
 
-missionsRouter.patch('/:id', requireRole('EMPLOYEE'), async (req, res) => {
+missionsRouter.patch('/:id', requireRole('EMPLOYEE', 'MANAGER'), async (req, res) => {
   res.json(await updateMission(req.user!, idParam(req.params.id), req.body, req));
 });
 
-missionsRouter.post('/:id/cancel', requireRole('EMPLOYEE'), async (req, res) => {
+missionsRouter.post('/:id/cancel', requireRole('EMPLOYEE', 'MANAGER'), async (req, res) => {
   res.json(await cancelMission(req.user!, idParam(req.params.id), req));
 });
 

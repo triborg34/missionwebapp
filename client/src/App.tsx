@@ -41,7 +41,7 @@ function AppRoutes() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/missions/:id" element={<MissionDetailPage />} />
 
-          <Route element={<RoleGuard roles={['EMPLOYEE']} />}>
+          <Route element={<RoleGuard roles={['EMPLOYEE', 'MANAGER']} />}>
             <Route path="/missions/new" element={<MissionFormPage />} />
             <Route path="/missions/:id/edit" element={<MissionFormPage />} />
             <Route path="/my-missions" element={<MissionListPage scope="own" title="مأموریت‌های من" />} />

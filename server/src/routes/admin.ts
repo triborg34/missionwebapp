@@ -34,7 +34,7 @@ const userFields = z.object({
   departmentId: z.coerce.number({ message: 'واحد سازمانی الزامی است' }).int().positive('واحد سازمانی الزامی است'),
   jobTitle: text('سمت', 2, 100),
   phone: optionalText('شماره تماس', 20),
-  managerId: z.coerce.number().int().positive().nullable().optional(),
+  managerIds: z.array(z.coerce.number().int().positive()).max(20, 'حداکثر ۲۰ مدیر').optional(),
 });
 
 const createUserSchema = userFields;
@@ -58,11 +58,10 @@ const userSelect = {
   phone: true,
   isActive: true,
   mustChangePassword: true,
-  managerId: true,
   lastLoginAt: true,
   createdAt: true,
   department: { select: { id: true, name: true } },
-  manager: { select: { id: true, fullName: true } },
+  assignedManagers: { select: { manager: { select: { id: true, fullName: true } } }, orderBy: { id: 'asc' } },
 } as const;
 
 type AdminUserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
@@ -80,8 +79,8 @@ function adminUserDto(u: AdminUserRow) {
     phone: u.phone,
     isActive: u.isActive,
     mustChangePassword: u.mustChangePassword,
-    managerId: u.managerId,
-    managerName: u.manager?.fullName ?? null,
+    managerIds: u.assignedManagers.map((a) => a.manager.id),
+    managerNames: u.assignedManagers.map((a) => a.manager.fullName),
     lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
     createdAt: u.createdAt.toISOString(),
   };
@@ -92,13 +91,14 @@ async function assertDepartment(id: number) {
   if (!dep) throw badRequest('واحد سازمانی نامعتبر است', { departmentId: 'واحد سازمانی نامعتبر است' });
 }
 
-async function assertManager(id: number | null | undefined, field = 'managerId') {
-  if (!id) return null;
-  const manager = await prisma.user.findUnique({ where: { id } });
-  if (!manager || manager.role !== 'MANAGER' || !manager.isActive) {
-    throw badRequest('مدیر انتخاب‌شده معتبر نیست', { [field]: 'مدیر انتخاب‌شده معتبر نیست' });
+async function assertManagers(ids: number[] | undefined): Promise<number[]> {
+  const unique = [...new Set(ids ?? [])];
+  if (unique.length === 0) return [];
+  const found = await prisma.user.findMany({ where: { id: { in: unique }, role: 'MANAGER', isActive: true }, select: { id: true } });
+  if (found.length !== unique.length) {
+    throw badRequest('یکی از مدیران انتخاب‌شده معتبر نیست', { managerIds: 'یکی از مدیران انتخاب‌شده معتبر نیست' });
   }
-  return id;
+  return unique;
 }
 
 export const adminRouter = Router();
@@ -205,7 +205,7 @@ adminRouter.get('/users', async (req, res) => {
 adminRouter.post('/users', async (req, res) => {
   const body = parse(createUserSchema, req.body);
   await assertDepartment(body.departmentId);
-  const managerId = body.role === 'EMPLOYEE' ? await assertManager(body.managerId) : null;
+  const managerIds = body.role === 'EMPLOYEE' ? await assertManagers(body.managerIds) : [];
 
   const [dupUser, dupCode] = await Promise.all([
     prisma.user.findUnique({ where: { username: body.username } }),
@@ -223,7 +223,7 @@ adminRouter.post('/users', async (req, res) => {
       departmentId: body.departmentId,
       jobTitle: body.jobTitle,
       phone: body.phone ?? null,
-      managerId,
+      assignedManagers: { create: managerIds.map((managerId) => ({ managerId })) },
       passwordHash: await hashPassword(DEFAULT_PASSWORD),
       mustChangePassword: true,
     },
@@ -254,9 +254,9 @@ adminRouter.patch('/users/:id', async (req, res) => {
 
   const role = body.role ?? existing.role;
   if (body.departmentId) await assertDepartment(body.departmentId);
-  let managerId: number | null = existing.managerId;
-  if (role !== 'EMPLOYEE') managerId = null;
-  else if ('managerId' in req.body) managerId = await assertManager(body.managerId ?? null);
+  // undefined = leave assignments unchanged; an array replaces them. Non-employees have none.
+  let managerIds: number[] | undefined = body.managerIds !== undefined ? await assertManagers(body.managerIds) : undefined;
+  if (role !== 'EMPLOYEE') managerIds = [];
 
   if (body.username && body.username !== existing.username) {
     if (await prisma.user.findUnique({ where: { username: body.username } })) {
@@ -272,7 +272,10 @@ adminRouter.patch('/users/:id', async (req, res) => {
   const user = await prisma.$transaction(async (tx) => {
     // A user who stops being a manager releases the employees assigned to them.
     if (existing.role === 'MANAGER' && role !== 'MANAGER') {
-      await tx.user.updateMany({ where: { managerId: id }, data: { managerId: null } });
+      await tx.managerAssignment.deleteMany({ where: { managerId: id } });
+    }
+    if (managerIds !== undefined) {
+      await tx.managerAssignment.deleteMany({ where: { employeeId: id } });
     }
     const updated = await tx.user.update({
       where: { id },
@@ -284,7 +287,7 @@ adminRouter.patch('/users/:id', async (req, res) => {
         ...(body.jobTitle ? { jobTitle: body.jobTitle } : {}),
         ...('phone' in req.body ? { phone: body.phone ?? null } : {}),
         role,
-        managerId,
+        ...(managerIds !== undefined ? { assignedManagers: { create: managerIds.map((managerId) => ({ managerId })) } } : {}),
         ...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
       },
       select: userSelect,

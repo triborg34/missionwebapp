@@ -42,7 +42,7 @@ async function main() {
         employeeCode: p.employeeCode,
         departmentId: dept.id,
         jobTitle: p.jobTitle,
-        managerId: manager?.id ?? null,
+        assignedManagers: manager ? { create: [{ managerId: manager.id }] } : undefined,
         passwordHash,
         mustChangePassword: true,
       },

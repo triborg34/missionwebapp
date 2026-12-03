@@ -35,9 +35,6 @@ model User {
   mustChangePassword Boolean   @default(true)
   failedLoginCount   Int       @default(0)
   lockedUntil        DateTime?
-  managerId          Int?      // Employee's assigned approver (optional)
-  manager            User?     @relation("ManagerAssignments", fields: [managerId], references: [id], onDelete: SetNull)
-  assignedEmployees  User[]    @relation("ManagerAssignments")
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
@@ -48,9 +45,25 @@ model User {
   decisions          MissionApprovalHistory[]
   assets             ManagerAsset[]
   auditLogs          AuditLog[]
+  // Employee side: managers allowed to approve this user's missions (empty = any manager).
+  assignedManagers   ManagerAssignment[] @relation("EmployeeManagers")
+  // Manager side: employees whose missions this manager may approve.
+  managedEmployees   ManagerAssignment[] @relation("ManagerEmployees")
 
   @@index([role, isActive])
   @@index([departmentId])
+}
+
+model ManagerAssignment {
+  id         Int      @id @default(autoincrement())
+  employeeId Int
+  employee   User     @relation("EmployeeManagers", fields: [employeeId], references: [id], onDelete: Cascade)
+  managerId  Int
+  manager    User     @relation("ManagerEmployees", fields: [managerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([employeeId, managerId])
+  @@index([managerId])
 }
 
 model Session {

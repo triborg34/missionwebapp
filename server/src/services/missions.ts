@@ -42,6 +42,7 @@ export const missionFilterSchema = paginationSchema.extend({
   submittedFrom: emptyToUndef(dateString('تاریخ ثبت از')),
   submittedTo: emptyToUndef(dateString('تاریخ ثبت تا')),
   approverId: emptyToUndef(z.coerce.number().int().positive()),
+  scope: emptyToUndef(z.enum(['mine'])),
   sortBy: z.enum(['missionNumber', 'createdAt', 'missionDate', 'returnDate', 'status', 'destination']).default('createdAt'),
   sortDir: z.enum(['asc', 'desc']).default('desc'),
 });
@@ -54,7 +55,7 @@ export const missionInclude = {
       fullName: true,
       employeeCode: true,
       jobTitle: true,
-      managerId: true,
+      assignedManagers: { select: { managerId: true } },
       department: { select: { id: true, name: true } },
     },
   },
@@ -95,14 +96,25 @@ export function toMissionDto(m: MissionRow) {
   };
 }
 
+/**
+ * A manager may decide a mission when they are not its owner and either the employee has
+ * assigned managers that include them, or the employee has none (any manager may decide).
+ * A manager's own mission is therefore decided by another manager.
+ */
+export function canManagerDecide(user: AuthUser, m: { employeeId: number; employee: { assignedManagers: { managerId: number }[] } }): boolean {
+  if (user.role !== 'MANAGER' || m.employeeId === user.id) return false;
+  const assigned = m.employee.assignedManagers;
+  return assigned.length === 0 || assigned.some((a) => a.managerId === user.id);
+}
+
 /** Business rules visible to the requesting user. Server-side only. */
-function permissionsFor(user: AuthUser, m: { status: string; employeeId: number }, managerId?: number | null) {
-  const isOwner = user.role === 'EMPLOYEE' && m.employeeId === user.id;
+function permissionsFor(user: AuthUser, m: { status: string; employeeId: number; employee: { assignedManagers: { managerId: number }[] } }) {
+  const isOwner = m.employeeId === user.id;
   const pending = m.status === 'PENDING';
   return {
     canEdit: isOwner && pending,
     canCancel: isOwner && pending,
-    canDecide: user.role === 'MANAGER' && pending && (managerId == null || managerId === user.id),
+    canDecide: pending && canManagerDecide(user, m),
     canDownloadPdf: m.status === 'APPROVED' && (isOwner || user.role === 'MANAGER' || user.role === 'ADMIN'),
   };
 }
@@ -162,7 +174,7 @@ export async function getMission(user: AuthUser, id: number) {
   });
   return {
     ...toMissionDto(mission),
-    permissions: permissionsFor(user, mission, mission.employee.managerId),
+    permissions: permissionsFor(user, mission),
     history: history.map((h) => ({
       id: h.id,
       action: h.action,
@@ -275,8 +287,8 @@ export async function approveMission(user: AuthUser, id: number, req: Request) {
     const mission = await tx.mission.findUnique({ where: { id }, include: missionInclude });
     if (!mission) throw notFound();
     if (mission.status !== 'PENDING') throw conflict('این مأموریت قبلاً بررسی شده است');
-    if (mission.employee.managerId && mission.employee.managerId !== user.id) {
-      throw forbidden('این درخواست توسط مدیر دیگری باید بررسی شود');
+    if (!canManagerDecide(user, mission)) {
+      throw forbidden(mission.employeeId === user.id ? 'نمی‌توانید مأموریت خودتان را تأیید یا رد کنید' : 'این درخواست توسط مدیر دیگری باید بررسی شود');
     }
 
     const decidedAt = new Date();
@@ -319,8 +331,8 @@ export async function rejectMission(user: AuthUser, id: number, reasonInput: unk
     const mission = await tx.mission.findUnique({ where: { id }, include: missionInclude });
     if (!mission) throw notFound();
     if (mission.status !== 'PENDING') throw conflict('این مأموریت قبلاً بررسی شده است');
-    if (mission.employee.managerId && mission.employee.managerId !== user.id) {
-      throw forbidden('این درخواست توسط مدیر دیگری باید بررسی شود');
+    if (!canManagerDecide(user, mission)) {
+      throw forbidden(mission.employeeId === user.id ? 'نمی‌توانید مأموریت خودتان را تأیید یا رد کنید' : 'این درخواست توسط مدیر دیگری باید بررسی شود');
     }
 
     const decidedAt = new Date();
@@ -350,7 +362,7 @@ export async function rejectMission(user: AuthUser, id: number, reasonInput: unk
 /** Builds the Prisma where clause shared by list, summary and export. Scope is enforced here. */
 export function missionWhere(user: AuthUser, f: Partial<MissionFilters>): Prisma.MissionWhereInput {
   const where: Prisma.MissionWhereInput = {};
-  if (user.role === 'EMPLOYEE') where.employeeId = user.id;
+  if (user.role === 'EMPLOYEE' || f.scope === 'mine') where.employeeId = user.id;
   if (f.q) {
     where.OR = [
       { missionNumber: { contains: f.q } },
@@ -391,7 +403,7 @@ export async function listMissions(user: AuthUser, query: unknown) {
     }),
   ]);
   return {
-    items: rows.map((r) => ({ ...toMissionDto(r), permissions: permissionsFor(user, r, r.employee.managerId) })),
+    items: rows.map((r) => ({ ...toMissionDto(r), permissions: permissionsFor(user, r) })),
     total,
     page: f.page,
     pageSize: f.pageSize,

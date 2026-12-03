@@ -13,7 +13,6 @@ export interface User {
   employeeCode: string;
   departmentId: number | null;
   departmentName: string | null;
-  managerId: number | null;
 }
 
 export interface Permissions {
@@ -71,8 +70,8 @@ export interface AdminUser {
   phone: string | null;
   isActive: boolean;
   mustChangePassword: boolean;
-  managerId: number | null;
-  managerName: string | null;
+  managerIds: number[];
+  managerNames: string[];
   lastLoginAt: string | null;
   createdAt: string;
 }

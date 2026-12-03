@@ -28,7 +28,6 @@ type UserRecord = {
   phone: string | null;
   employeeCode: string | null;
   departmentId: number | null;
-  managerId: number | null;
   department: { name: string } | null;
 };
 
@@ -44,7 +43,6 @@ export function userDto(u: UserRecord) {
     employeeCode: u.employeeCode,
     departmentId: u.departmentId,
     departmentName: u.department?.name ?? null,
-    managerId: u.managerId,
   };
 }
 

@@ -92,6 +92,7 @@ export function MissionListPage({ scope, status, title }: Props) {
       status: status ?? filters.status,
       departmentId: isEmployee ? '' : filters.departmentId,
       approverId: isAdmin ? filters.approverId : '',
+      scope: scope === 'own' ? 'mine' : '',
       missionFrom: filters.missionFrom,
       missionTo: filters.missionTo,
       submittedFrom: filters.submittedFrom,
@@ -99,7 +100,7 @@ export function MissionListPage({ scope, status, title }: Props) {
       sortBy: filters.sortBy,
       sortDir: filters.sortDir,
     }),
-    [debouncedText, status, filters, isEmployee, isAdmin],
+    [debouncedText, status, filters, isEmployee, isAdmin, scope],
   );
 
   useEffect(() => {

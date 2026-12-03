@@ -38,10 +38,10 @@ interface UserForm {
   departmentId: string;
   jobTitle: string;
   phone: string;
-  managerId: string;
+  managerIds: number[];
 }
 
-const emptyForm = (role: Role): UserForm => ({ fullName: '', username: '', role, employeeCode: '', departmentId: '', jobTitle: '', phone: '', managerId: '' });
+const emptyForm = (role: Role): UserForm => ({ fullName: '', username: '', role, employeeCode: '', departmentId: '', jobTitle: '', phone: '', managerIds: [] });
 
 export function UsersPage({ role }: { role?: Role }) {
   const toast = useToast();
@@ -211,7 +211,7 @@ export function UsersPage({ role }: { role?: Role }) {
                   <td className={td}>{ROLE_LABEL[u.role]}</td>
                   <td className={td}>{u.departmentName ?? '—'}</td>
                   <td className={td}>{u.jobTitle || '—'}</td>
-                  {(!lockedRole || lockedRole === 'EMPLOYEE') && <td className={td}>{u.managerName ?? '—'}</td>}
+                  {(!lockedRole || lockedRole === 'EMPLOYEE') && <td className={td}>{u.managerNames.length ? u.managerNames.join('، ') : '—'}</td>}
                   <td className={td}>
                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${u.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'}`}>
                       {u.isActive ? 'فعال' : 'غیرفعال'}
@@ -343,7 +343,7 @@ function UserFormModal({
           departmentId: state.user.departmentId ? String(state.user.departmentId) : '',
           jobTitle: state.user.jobTitle ?? '',
           phone: state.user.phone ?? '',
-          managerId: state.user.managerId ? String(state.user.managerId) : '',
+          managerIds: state.user.managerIds,
         }
       : emptyForm(lockedRole ?? 'EMPLOYEE');
   const [form, setForm] = useState<UserForm>(initial);
@@ -366,7 +366,7 @@ function UserFormModal({
       departmentId: form.departmentId ? Number(form.departmentId) : null,
       jobTitle: form.jobTitle.trim(),
       phone: form.phone.trim(),
-      managerId: form.role === 'EMPLOYEE' && form.managerId ? Number(form.managerId) : null,
+      managerIds: form.role === 'EMPLOYEE' ? form.managerIds : [],
     };
     try {
       if (state.mode === 'create') {
@@ -436,15 +436,21 @@ function UserFormModal({
           <TextInput value={form.phone} onChange={set('phone')} error={errors.phone} dir="ltr" />
         </Field>
         {form.role === 'EMPLOYEE' && (
-          <Field label="مدیر مسئول" error={errors.managerId} hint="مدیری که درخواست‌های این کارمند را تأیید می‌کند">
-            <Select value={form.managerId} onChange={set('managerId')} error={errors.managerId}>
-              <option value="">بدون مدیر</option>
+          <Field label="مدیران مسئول" error={errors.managerIds} hint="مدیرانی که درخواست‌های این کارمند را تأیید می‌کنند. اگر هیچ‌کدام انتخاب نشود، هر مدیری می‌تواند تأیید کند.">
+            <div className="grid gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-2">
+              {managers.length === 0 && <p className="text-sm text-gray-500">مدیری ثبت نشده است</p>}
               {managers.map((m) => (
-                <option key={m.id} value={m.id}>
+                <label key={m.id} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.managerIds.includes(m.id)}
+                    onChange={() => setForm((f) => ({ ...f, managerIds: f.managerIds.includes(m.id) ? f.managerIds.filter((x) => x !== m.id) : [...f.managerIds, m.id] }))}
+                    className="h-4 w-4 accent-brand-600"
+                  />
                   {m.fullName}
-                </option>
+                </label>
               ))}
-            </Select>
+            </div>
           </Field>
         )}
         {formError && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 md:col-span-2">{formError}</p>}

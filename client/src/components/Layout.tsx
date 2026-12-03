@@ -25,6 +25,8 @@ export const NAV: Record<Role, NavItem[]> = {
   ],
   MANAGER: [
     { to: '/', label: 'داشبورد', icon: LayoutDashboard, end: true },
+    { to: '/missions/new', label: 'ثبت مأموریت جدید', icon: PlusCircle },
+    { to: '/my-missions', label: 'مأموریت‌های من', icon: ClipboardList },
     { to: '/pending', label: 'درخواست‌های در انتظار تأیید', icon: ListChecks },
     { to: '/missions', label: 'همه مأموریت‌ها', icon: ClipboardList },
     { to: '/decisions', label: 'تاریخچه تصمیمات', icon: FileCheck2 },
