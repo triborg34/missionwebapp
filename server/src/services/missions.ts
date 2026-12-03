@@ -97,12 +97,12 @@ export function toMissionDto(m: MissionRow) {
 }
 
 /**
- * A manager may decide a mission when they are not its owner and either the employee has
- * assigned managers that include them, or the employee has none (any manager may decide).
- * A manager's own mission is therefore decided by another manager.
+ * A manager may always decide their own mission. For another employee, a manager may decide when
+ * the employee has assigned managers that include them, or the employee has none (any manager may decide).
  */
 export function canManagerDecide(user: AuthUser, m: { employeeId: number; employee: { assignedManagers: { managerId: number }[] } }): boolean {
-  if (user.role !== 'MANAGER' || m.employeeId === user.id) return false;
+  if (user.role !== 'MANAGER') return false;
+  if (m.employeeId === user.id) return true;
   const assigned = m.employee.assignedManagers;
   return assigned.length === 0 || assigned.some((a) => a.managerId === user.id);
 }
